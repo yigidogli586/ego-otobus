@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Otobüs Nerede</title>
+<style>
+body{font:18px system-ui,sans-serif;margin:0;padding:12px;background:#fff;color:#111}
+form{display:flex;gap:6px}
+input{flex:1;font-size:18px;padding:8px}
+button{font-size:18px;padding:8px 12px}
+#fav{margin:8px 0}
+#fav button{margin:2px;font-size:15px}
+.row{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid #ddd}
+.hat{font-weight:700}
+#st{color:#666;font-size:14px;margin-top:8px}
+@media(prefers-color-scheme:dark){body{background:#111;color:#eee}.row{border-color:#333}#st{color:#999}}
+</style>
+</head>
+<body>
+<form id="f"><input id="d" inputmode="numeric" placeholder="Durak no (5 hane)"><button>Bak</button></form>
+<div id="fav"></div>
+<div id="out"></div>
+<div id="st"></div>
+<script>
+const $=id=>document.getElementById(id);
+let cur=null,timer=null;
+const favs=()=>{try{return JSON.parse(localStorage.favs||"[]")}catch{return[]}};
+function drawFav(){
+  $("fav").innerHTML=favs().map(n=>`<button onclick="go('${n}')">${n}</button>`).join("")
+   +(cur&&!favs().includes(cur)?`<button onclick="addFav()">⭐ ${cur} kaydet</button>`:"");
+}
+function addFav(){try{localStorage.favs=JSON.stringify([...favs(),cur])}catch{}drawFav()}
+function go(n){$("d").value=n;load(n)}
+async function load(n){
+  cur=n;drawFav();clearTimeout(timer);
+  $("st").textContent="yükleniyor…";
+  try{
+    const r=await fetch("/.netlify/functions/durak?durak="+n);
+    const j=await r.json();
+    if(j.error){$("out").innerHTML="";$("st").textContent="Hata: "+j.error;}
+    else{
+      $("out").innerHTML=j.items.length?j.items.map(i=>
+        `<div class="row"><span class="hat">${i.hat??"?"}</span><span>${i.dk!=null?i.dk+" dk":""}${i.kalanDurak!=null?" · "+i.kalanDurak+" durak":""}</span></div>`
+      ).join(""):"Yaklaşan otobüs yok.";
+      $("st").textContent="Güncellendi: "+new Date().toLocaleTimeString("tr-TR");
+    }
+  }catch(e){$("st").textContent="Bağlantı yok, tekrar denenecek…"}
+  timer=setTimeout(()=>load(n),30000);
+}
+$("f").onsubmit=e=>{e.preventDefault();const n=$("d").value.replace(/\D/g,"");if(n)load(n)};
+drawFav();
+if(favs()[0])go(favs()[0]);
+</script>
+</body>
+</html>
